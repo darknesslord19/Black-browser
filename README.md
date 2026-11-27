@@ -12,10 +12,14 @@ Depo herkese açıksa bu anahtarla başkası da imza atabilir: APK'yı yalnızca
 Uygulamayı dağıtacaksan gizli bir imza anahtarına geç.
 
 ## Özellikler
-- **Gezinme:** sekmeler, ana/yeni sekme sayfası, geçmiş (arama, silme), kayıtlı linkler, indirme, masaüstü görünümü
+- **Gezinme:** sekmeler (yeni sekme sekmeler panelinden açılır), ana/yeni sekme sayfası, geçmiş (arama, silme), kayıtlı linkler, indirme, masaüstü görünümü
 - **Reklam engelleme:** yerleşik liste + StevenBlack, Peter Lowe ve AdGuard Türkçe listeleri, açılır pencere engelleme, boş reklam kutusu gizleme, site bazında kapatma. Her reklamı yakalamaz.
 - **Film oynatıcı:** HLS, DASH, MP4/MKV/WebM; kaldığın yerden devam, çift dokunarak 10 sn sarma, hız, altyazı, görüntü sığdırma, PiP.
   Sayfada videoyu başlat, **▶ Oynatıcıda aç** düğmesine bas. DRM korumalı yayınlar ve adresi uzantısız videolar bulunmayabilir.
+
+## Hazır eklentiler
+Hepsi kapalı gelir; **☰ > Eklentiler** içinden açıp sayfayı yenile.
+Sinema Modu, İntro Atla, Katman Temizleyici, Çerez Uyarısı Gizle, Video Bulucu, Yazı Büyütücü, Yukarı Çık, Karanlık Mod, Video Hız Düğmesi.
 
 ## Eklenti yazma
 ```js

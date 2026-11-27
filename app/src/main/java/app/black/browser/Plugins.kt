@@ -77,13 +77,21 @@ object Plugins {
         cache = null
     }
 
-    /** İlk açılışta örnek eklentileri kopyalar (kapalı olarak). */
+    /**
+     * Uygulamayla gelen eklentileri kapalı olarak kurar. Her dosya bir kez kurulur:
+     * güncellemeyle gelen yeniler eklenir, kullanıcının sildiği ya da düzenlediği değişmez.
+     */
     fun installSamples(c: Context) {
-        if (prefs(c).getBoolean("_samples", false)) return
-        c.assets.list("plugins")?.forEach { f ->
-            save(c, c.assets.open("plugins/$f").bufferedReader().use { it.readText() }, false)
+        val p = prefs(c)
+        val seen = HashSet<String>(p.getStringSet("_seen", emptySet())!!)
+        // İlk sürüm yalnızca bu iki örneği kurmuştu.
+        if (p.getBoolean("_samples", false)) seen.addAll(listOf("karanlik-mod.user.js", "video-hizi.user.js"))
+        c.assets.list("plugins")?.filter { it !in seen }?.forEach { f ->
+            val code = c.assets.open("plugins/$f").bufferedReader().use { it.readText() }
+            if (!File(dir(c), "${idFor(code)}.user.js").exists()) save(c, code, false)
+            seen.add(f)
         }
-        prefs(c).edit().putBoolean("_samples", true).apply()
+        p.edit().putStringSet("_seen", seen).apply()
     }
 
     private fun matches(pattern: String, url: String): Boolean {
