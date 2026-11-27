@@ -21,6 +21,10 @@ Uygulamayı dağıtacaksan gizli bir imza anahtarına geç.
 Hepsi kapalı gelir; **☰ > Eklentiler** içinden açıp sayfayı yenile.
 Sinema Modu, İntro Atla, Katman Temizleyici, Çerez Uyarısı Gizle, Video Bulucu, Yazı Büyütücü, Yukarı Çık, Karanlık Mod, Video Hız Düğmesi.
 
+## Güvenli DNS
+**☰ > Güvenli DNS** içinden Cloudflare, Google ya da özel bir DoH adresi seç. Tarayıcı ve film oynatıcı kullanır; sistem indirme yöneticisi kullanmaz.
+VPN değildir: IP adresini gizlemez, IP ya da site adı (SNI) düzeyindeki engelleri aşmaz. Sunucuya ulaşılamazsa sayfalar açılmaz; menüden kapat.
+
 ## Eklenti yazma
 ```js
 // ==UserScript==

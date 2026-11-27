@@ -127,7 +127,10 @@ class MainActivity : Activity() {
         Plugins.installSamples(this)
         defaultUa = WebSettings.getDefaultUserAgent(this)
         buildUi()
-        newTab(intent?.dataString?.takeIf { it.startsWith("http") })
+        // İlk sayfa, DNS ayarı uygulandıktan sonra yüklenir.
+        val first = newTab(null, load = false)
+        val address = intent?.dataString?.takeIf { it.startsWith("http") } ?: HOME
+        SecureDns.apply(applicationContext) { if (first in tabs) first.web.loadUrl(address) }
         startLink()
         // Filtre listeleri üç günde bir yenilenir.
         if (System.currentTimeMillis() - prefs.getLong("lists_at", 0) > 3 * 86_400_000L) updateLists(false)
@@ -658,8 +661,53 @@ class MainActivity : Activity() {
             .item(R.drawable.ic_play, "Video linkini oynat") { openByLink() }
             .item(R.drawable.ic_shield, "Reklam engelleyici", if (blockerOn) "Açık" else "Kapalı",
                 if (blockerOn) GOOD else BAD) { showShield() }
+            .item(R.drawable.ic_globe, "Güvenli DNS", SecureDns.name(SecureDns.endpoint(this))) { showDns() }
             .item(R.drawable.ic_spark, "Claude bağlantısı", if (prefs.getBoolean("link_on", false)) "Etkin" else "Kapalı") { showClaude() }
             .show()
+    }
+
+    private fun showDns() {
+        if (!SecureDns.supported()) {
+            toast("Android System WebView güncel değil, bu özellik desteklenmiyor")
+            return
+        }
+        val current = SecureDns.endpoint(this)
+        val sheet = Sheet(this, "Güvenli DNS",
+            "Site adlarını şifreli olarak çözer. VPN değildir: IP adresini gizlemez, her engeli aşmaz.")
+        fun option(title: String, sub: String, value: String) {
+            val selected = current == value
+            sheet.item(R.drawable.ic_globe, if (selected) "✓  $title" else title, sub, if (selected) GOOD else ACCENT) { setDns(value) }
+        }
+        option("Kapalı", "Telefonun DNS ayarı kullanılır", "")
+        option("Cloudflare", "1.1.1.1", SecureDns.CLOUDFLARE)
+        option("Google", "8.8.8.8", SecureDns.GOOGLE)
+        val custom = current.isNotEmpty() && current != SecureDns.CLOUDFLARE && current != SecureDns.GOOGLE
+        sheet.item(R.drawable.ic_edit, if (custom) "✓  Özel sunucu" else "Özel sunucu",
+            if (custom) current else "Kendi DoH adresin", if (custom) GOOD else ACCENT) {
+            askText("Özel DoH adresi", "https://sunucu/dns-query") { v ->
+                if (v.startsWith("https://")) setDns(v) else toast("Adres https:// ile başlamalı")
+            }
+        }
+        sheet.show()
+    }
+
+    private fun setDns(endpoint: String) {
+        SecureDns.save(this, endpoint)
+        SecureDns.apply(applicationContext) {
+            web.reload()
+            if (endpoint.isEmpty()) toast("Güvenli DNS kapatıldı")
+        }
+        if (endpoint.isEmpty()) return
+        // Sunucuya ulaşılabildiği denenir; ulaşılamazsa sayfalar açılmaz.
+        Thread {
+            val message = try {
+                DohResolver(endpoint).resolve("example.com")
+                "Güvenli DNS çalışıyor"
+            } catch (e: Exception) {
+                "DNS sunucusuna ulaşılamadı. Başka sunucu seç ya da kapat."
+            }
+            main.post { toast(message) }
+        }.start()
     }
 
     private fun share(url: String) {
