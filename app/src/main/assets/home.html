@@ -19,9 +19,10 @@
 
   .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
   a.tile{position:relative;text-decoration:none;color:#c9ccda;font-size:12px;text-align:center;-webkit-tap-highlight-color:transparent}
-  a.tile b{display:flex;align-items:center;justify-content:center;width:56px;height:56px;margin:0 auto 6px;border-radius:18px;background:#191b24;border:1px solid #2c2f3d;overflow:hidden;font-size:22px;color:#7c6cff}
-  a.tile b img{width:28px;height:28px;object-fit:contain}
+  a.tile b{display:flex;align-items:center;justify-content:center;width:60px;height:60px;margin:0 auto 6px;border-radius:18px;background:#191b24;border:1px solid #2c2f3d;overflow:hidden;font-size:22px;color:#7c6cff}
+  a.tile b img{width:100%;height:100%;object-fit:cover}
   a.tile span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.3;height:2.6em;word-break:break-word}
+  a.tile.add b{color:#8a8fa3;font-size:28px;font-weight:300;background:transparent}
 
   .remove{position:absolute;top:-4px;right:6px;width:20px;height:20px;border-radius:10px;background:#2c2f3d;border:1px solid #3a3d4d;color:#ff6b6b;font-size:12px;line-height:18px;display:none}
   .edit-mode .remove{display:block}
@@ -49,7 +50,7 @@
 
 <script>
 function favicon(url) {
-  try { return 'https://www.google.com/s2/favicons?sz=64&domain=' + new URL(url).host; }
+  try { return 'https://www.google.com/s2/favicons?sz=128&domain=' + new URL(url).host; }
   catch (e) { return ''; }
 }
 
@@ -82,11 +83,29 @@ function tile(item, removable) {
   return a;
 }
 
+function addTile() {
+  var a = document.createElement('a');
+  a.className = 'tile add';
+  a.href = '#';
+  var b = document.createElement('b');
+  b.textContent = '＋';
+  var span = document.createElement('span');
+  span.textContent = 'Ekle';
+  a.appendChild(b);
+  a.appendChild(span);
+  a.onclick = function (e) {
+    e.preventDefault();
+    if (window.BlackNative) BlackNative.promptAddSaved();
+  };
+  return a;
+}
+
 function blackFill(saved, recent) {
   [['saved', 'Kayıtlı linkler', saved, true], ['recent', 'Son gezilenler', recent, false]].forEach(function (g) {
     var box = document.getElementById(g[0]);
     box.textContent = '';
-    if (!g[2].length) return;
+    // Kayıtlı linkler bölümü, ilk linki eklemek için boşken de gösterilir.
+    if (!g[3] && !g[2].length) return;
     var h = document.createElement('h2');
     var title = document.createElement('span');
     title.textContent = g[1];
@@ -105,6 +124,7 @@ function blackFill(saved, recent) {
     }
     box.appendChild(h);
     g[2].forEach(function (item) { grid.appendChild(tile(item, g[3])); });
+    if (g[3]) grid.appendChild(addTile());
     box.appendChild(grid);
   });
 }

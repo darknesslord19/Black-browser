@@ -113,6 +113,7 @@ class MainActivity : Activity() {
     private lateinit var tabCount: TextView
     private lateinit var backButton: ImageView
     private lateinit var forwardButton: ImageView
+    private lateinit var starButton: ImageView
     private lateinit var playButton: TextView
 
     private var fullView: View? = null
@@ -230,6 +231,8 @@ class MainActivity : Activity() {
         }
         top.addView(shield)
         top.addView(urlBox, LinearLayout.LayoutParams(0, -2, 1f))
+        starButton = iconButton(R.drawable.ic_star) { toggleSaveCurrent() }
+        top.addView(starButton, LinearLayout.LayoutParams(dp(40), dp(48)))
         top.addView(linkDot, LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginStart = dp(8) })
         top.addView(iconButton(R.drawable.ic_refresh) { web.reload() }, LinearLayout.LayoutParams(dp(44), dp(48)))
 
@@ -286,7 +289,23 @@ class MainActivity : Activity() {
         tabCount.text = "${tabs.size}"
         backButton.alpha = if (web.canGoBack()) 1f else 0.35f
         forwardButton.alpha = if (web.canGoForward()) 1f else 0.35f
+        val saved = tab.url.startsWith("http") && Library.list(this, Library.SAVED).any { it.url == tab.url }
+        starButton.imageTintList = ColorStateList.valueOf(if (saved) ACCENT else MUTED)
         refreshBadges()
+    }
+
+    /** Üst çubuktaki yıldıza basınca geçerli sayfayı kayıtlı linklere ekler ya da kaldırır. */
+    private fun toggleSaveCurrent() {
+        if (!tab.url.startsWith("http")) return toast("Kaydedilecek sayfa yok")
+        val already = Library.list(this, Library.SAVED).any { it.url == tab.url }
+        if (already) {
+            Library.remove(this, Library.SAVED, tab.url)
+            toast("Kayıttan kaldırıldı")
+        } else {
+            Library.add(this, Library.SAVED, tab.title.ifBlank { tab.url }, tab.url)
+            toast("Kaydedildi")
+        }
+        refreshChrome()
     }
 
     private fun refreshBadges() {
@@ -371,6 +390,18 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun removeSaved(url: String) {
             main.post { if (tab.url == HOME) Library.remove(this@MainActivity, Library.SAVED, url) }
+        }
+
+        @JavascriptInterface
+        fun promptAddSaved() {
+            main.post {
+                if (tab.url != HOME) return@post
+                askText("Link ekle", "https://") { v ->
+                    val url = if (v.startsWith("http")) v else "https://$v"
+                    Library.add(this@MainActivity, Library.SAVED, url, url)
+                    fillHome(web)
+                }
+            }
         }
     }
 
