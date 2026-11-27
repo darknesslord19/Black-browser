@@ -1,0 +1,48 @@
+# Black Browser
+
+Android için reklam engelleyicili, film oynatıcılı, eklenti destekli ve Claude'a bağlanabilen tarayıcı.
+
+## APK alma
+1. Bu dosyaları GitHub deposunun `main` dalına yükle (`.github` klasörü dahil).
+2. **Actions** sekmesinde "APK derle" işinin bitmesini bekle.
+3. **Releases > latest** içinden `black-browser.apk` dosyasını indirip kur.
+
+`app/debug.keystore` herkese açık bir test imzasıdır; güncellemeler üstüne kurulabilsin diye depodadır.
+Depo herkese açıksa bu anahtarla başkası da imza atabilir: APK'yı yalnızca kendi Releases sayfandan indir.
+Uygulamayı dağıtacaksan gizli bir imza anahtarına geç.
+
+## Özellikler
+- **Gezinme:** sekmeler, ana/yeni sekme sayfası, geçmiş (arama, silme), kayıtlı linkler, indirme, masaüstü görünümü
+- **Reklam engelleme:** yerleşik liste + StevenBlack, Peter Lowe ve AdGuard Türkçe listeleri, açılır pencere engelleme, boş reklam kutusu gizleme, site bazında kapatma. Her reklamı yakalamaz.
+- **Film oynatıcı:** HLS, DASH, MP4/MKV/WebM; kaldığın yerden devam, çift dokunarak 10 sn sarma, hız, altyazı, görüntü sığdırma, PiP.
+  Sayfada videoyu başlat, **▶ Oynatıcıda aç** düğmesine bas. DRM korumalı yayınlar ve adresi uzantısız videolar bulunmayabilir.
+
+## Eklenti yazma
+```js
+// ==UserScript==
+// @name         Örnek
+// @description  Üst bandı gizler
+// @match        https://ornek.com/*
+// @run-at       document-end
+// ==/UserScript==
+Black.hide('.ust-bant');
+```
+| API | İş |
+|---|---|
+| `Black.url` | Sayfa adresi |
+| `Black.toast(metin)` | Kısa bildirim |
+| `Black.play(videoLinki)` | Linki film oynatıcıda açar |
+| `Black.css(metin)` / `Black.hide(seçici)` | Stil ekler / öğe gizler |
+| `Black.get(anahtar, varsayılan)` / `Black.set(anahtar, değer)` | Siteye özel kayıt |
+
+Eklentiler ana sayfa çerçevesinde çalışır (iframe içinde çalışmaz). `document-start` en iyi çaba düzeyindedir.
+Eklenti, açık sayfadaki her şeye erişebilir; yalnızca kodunu okuduğun eklentileri aç.
+
+## Claude bağlantısı
+1. `relay/` sunucusunu yayınla (Render'da **New > Blueprint** ile bu depoyu seç; `TOKEN` kendiliğinden üretilir).
+2. Adresin: `https://<render-adresin>/mcp/<TOKEN>`
+3. Uygulamada **☰ > Claude bağlantısı** içine yapıştır.
+4. claude.ai ayarlarında özel bağlayıcı olarak aynı adresi ekle.
+
+Claude'a "şu siteyi gizleyen bir eklenti yaz ve tarayıcıma kaydet" diyebilirsin. Claude'un kaydettiği eklenti **kapalı** gelir; inceleyip sen açarsın.
+Bu adresi bilen kişi tarayıcını (açık oturumların dahil) yönetebilir. Gizli tut.
