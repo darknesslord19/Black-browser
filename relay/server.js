@@ -100,14 +100,26 @@ const TOOLS = [
   { name: 'plugin_list', description: 'Tarayıcıdaki eklentileri listeler.',
     inputSchema: { type: 'object', properties: {} } },
   { name: 'plugin_save', description: 'Eklenti kaydeder (aynı @name varsa günceller). Eklenti kapalı gelir; kullanıcı telefonda açar. code: // ==UserScript== başlığı (@name, @description, @match, @run-at) ve JavaScript. Kullanılabilir API: Black.url, Black.toast(m), Black.play(videoUrl), Black.css(css), Black.hide(selector), Black.get(k,varsayilan), Black.set(k,v).',
-    inputSchema: { type: 'object', properties: { code: { type: 'string' } }, required: ['code'] } }
+    inputSchema: { type: 'object', properties: { code: { type: 'string' } }, required: ['code'] } },
+  { name: 'history_list', description: 'Gezinme geçmişini (en yeni önce) listeler.',
+    inputSchema: { type: 'object', properties: { max: { type: 'number', description: 'En fazla kayıt (varsayılan 100)' } } } },
+  { name: 'history_clear', description: 'Tüm gezinme geçmişini siler. Telefonda bir bildirim gösterilir, kullanıcı ☰ > Geçmiş üzerinden de görebilir.',
+    inputSchema: { type: 'object', properties: {} } },
+  { name: 'saved_list', description: 'Kayıtlı linkleri listeler.',
+    inputSchema: { type: 'object', properties: { max: { type: 'number' } } } },
+  { name: 'saved_add', description: 'Kayıtlı linklere bir site ekler.',
+    inputSchema: { type: 'object', properties: { url: { type: 'string' }, title: { type: 'string' } }, required: ['url'] } },
+  { name: 'saved_remove', description: 'Kayıtlı linklerden bir siteyi kaldırır.',
+    inputSchema: { type: 'object', properties: { url: { type: 'string' } }, required: ['url'] } }
 ];
 
 const ACTION = {
   browser_navigate: 'navigate', browser_info: 'info', browser_get_text: 'text', browser_get_links: 'links',
   browser_report: 'report', browser_click: 'click', browser_type: 'type', browser_scroll: 'scroll',
   browser_back: 'back', browser_tabs: 'tabs', browser_new_tab: 'new_tab', browser_switch_tab: 'switch_tab', browser_close_tab: 'close_tab', browser_screenshot: 'screenshot', browser_eval: 'eval',
-  plugin_list: 'plugin_list', plugin_save: 'plugin_save'
+  plugin_list: 'plugin_list', plugin_save: 'plugin_save',
+  history_list: 'history_list', history_clear: 'history_clear',
+  saved_list: 'saved_list', saved_add: 'saved_add', saved_remove: 'saved_remove'
 };
 
 async function callTool(name, args) {

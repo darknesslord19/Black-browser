@@ -1178,6 +1178,39 @@ class MainActivity : Activity() {
                 ui { Plugins.save(this, code, false); toast("Claude bir eklenti kaydetti. Eklentiler menüsünden inceleyip aç.") }
                 ok("Kaydedildi, kapalı durumda. Kullanıcı telefonda açmalı.")
             }
+            "history_list" -> ok(ui {
+                val list = JSONArray()
+                Library.list(this, Library.HISTORY).take(a.optInt("max", 100)).forEach {
+                    list.put(JSONObject().put("title", it.title).put("url", it.url).put("time", it.time))
+                }
+                list
+            })
+            "history_clear" -> {
+                // Telefonda ☰ > Geçmiş'ten de görülebilir; gizli bir iz bırakmaz.
+                ui { Library.clear(this, Library.HISTORY); toast("Claude geçmişi temizledi") }
+                ok("Geçmiş temizlendi")
+            }
+            "saved_list" -> ok(ui {
+                val list = JSONArray()
+                Library.list(this, Library.SAVED).take(a.optInt("max", 200)).forEach {
+                    list.put(JSONObject().put("title", it.title).put("url", it.url))
+                }
+                list
+            })
+            "saved_add" -> {
+                val url = a.getString("url")
+                require(url.startsWith("http://") || url.startsWith("https://")) { "Yalnızca http/https" }
+                ui {
+                    Library.add(this, Library.SAVED, a.optString("title").ifBlank { url }, url)
+                    toast("Claude bir link kaydetti")
+                }
+                ok("Kaydedildi")
+            }
+            "saved_remove" -> {
+                val url = a.getString("url")
+                ui { Library.remove(this, Library.SAVED, url) }
+                ok("Kaldırıldı")
+            }
             else -> JSONObject().put("ok", false).put("error", "Bilinmeyen komut: $action")
         }
     }
