@@ -1,13 +1,13 @@
 // ==UserScript==
 // @name         Video Sniffer
 // @description  Sayfadaki video linkini yakalar ve kendi oynatıcında açmayı önerir
-// @version      1.0
+// @version      1.1
 // @match        *
 // @run-at       document-start
 // ==/UserScript==
 var VIDEO = /\.(m3u8|mpd|mp4|mkv|webm|m4v)(\?|#|$)/i;
 var IN_TEXT = /https?:(?:\\?\/){2}[^\s"'<>]+?\.(?:m3u8|mpd|mp4|mkv|webm|m4v)(?:\?[^\s"'<>\\]*)?(?=["'\s<>\\]|$)/gi;
-var found = [], dismissed = 0, expanded = false, host = null, root = null, drawn = '';
+var found = [], dismissed = 0, expanded = true, host = null, root = null, drawn = '';
 
 function add(raw) {
   if (!raw || typeof raw !== 'string') return;
@@ -118,9 +118,14 @@ function draw() {
   }
   card.appendChild(row);
 
+  if (expanded && list.length > 1) card.appendChild(el('button', 'Tümünü kopyala', BTN + 'background:#2c2f3d;width:100%;margin-top:8px', function () { copy(list.join('\n')); }));
   if (expanded) list.forEach(function (u) {
     var line = el('div', '', 'display:flex;gap:6px;align-items:center;margin-top:8px;background:#1d1f2a;border-radius:14px;padding:8px');
-    line.appendChild(el('div', name(u), 'flex:1;font-size:12px;word-break:break-all'));
+    var info = el('div', '', 'flex:1;min-width:0;word-break:break-all');
+    info.appendChild(el('div', name(u), 'font-size:12px;font-weight:bold'));
+    // Linkin tamamı; basılı tutarak da seçilebilir.
+    info.appendChild(el('div', u, 'font-size:11px;color:#8a8fa3;margin-top:3px;user-select:text;-webkit-user-select:text'));
+    line.appendChild(info);
     line.appendChild(el('button', '▶', BTN + 'background:#7c6cff;padding:9px 13px', function () { Black.play(u); }));
     line.appendChild(el('button', 'Kopyala', BTN + 'background:#2c2f3d;padding:9px 11px;font-size:12px', function () { copy(u); }));
     card.appendChild(line);

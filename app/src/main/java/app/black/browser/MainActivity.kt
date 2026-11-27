@@ -5,6 +5,8 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.Dialog
 import android.app.DownloadManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
@@ -20,6 +22,8 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.os.Message
+import android.print.PrintAttributes
+import android.print.PrintManager
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
@@ -114,6 +118,7 @@ class MainActivity : Activity() {
     private var defaultUa = ""
     private var desktop = false
     private var lastBridgeCall = 0L
+    private var pendingSource: String? = null
 
     private var link: ClaudeLink? = null
     @Volatile private var navLatch: CountDownLatch? = null
@@ -655,6 +660,8 @@ class MainActivity : Activity() {
                     web.reload()
                 })
             )
+            .item(R.drawable.ic_play, "Video linkleri", "${synchronized(tab.media) { tab.media.size }} link bulundu") { showVideoLinks() }
+            .item(R.drawable.ic_download, "Sayfayı indir", "HTML kaynağı ya da PDF") { showSavePage() }
             .item(R.drawable.ic_bookmark, "Kayıtlı linkler") { showLibrary(Library.SAVED, "Kayıtlı linkler") }
             .item(R.drawable.ic_history, "Geçmiş") { showLibrary(Library.HISTORY, "Geçmiş") }
             .item(R.drawable.ic_puzzle, "Eklentiler", "${Plugins.all(this).count { it.enabled }} eklenti açık") { showPlugins() }
@@ -708,6 +715,91 @@ class MainActivity : Activity() {
             }
             main.post { toast(message) }
         }.start()
+    }
+
+    private fun copy(text: String) {
+        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("link", text))
+        toast("Kopyalandı")
+    }
+
+    /** Ağ trafiğinden yakalanan video linkleri (gömülü oynatıcılardan gelenler dahil). */
+    private fun showVideoLinks() {
+        val found = synchronized(tab.media) { tab.media.entries.map { it.key to it.value } }
+        if (found.isEmpty()) return toast("Link bulunamadı. Sayfadaki videoyu başlatıp tekrar bak.")
+        val sheet = Sheet(this, "Video linkleri", "${found.size} link. İşlem için birine dokun.")
+        if (found.size > 1) sheet.item(R.drawable.ic_share, "Tümünü kopyala") { copy(found.joinToString("\n") { it.first }) }
+        found.forEach { (address, media) ->
+            sheet.item(R.drawable.ic_play, Uri.parse(address).lastPathSegment ?: "video", address) {
+                Sheet(this, "Video linki", address)
+                    .item(R.drawable.ic_play, "Kendi oynatıcında aç") { openPlayer(address, media.referer, media.origin) }
+                    .item(R.drawable.ic_bookmark, "Linki kopyala") { copy(address) }
+                    .item(R.drawable.ic_share, "Paylaş") { share(address) }
+                    .show()
+            }
+        }
+        sheet.show()
+    }
+
+    private fun showSavePage() {
+        if (!tab.url.startsWith("http")) return toast("Önce bir sayfa aç")
+        Sheet(this, "Sayfayı indir", tab.title.ifBlank { tab.url })
+            .item(R.drawable.ic_download, "HTML kaynağı olarak", "Sayfanın şu anki kodu (.html)") { saveSource() }
+            .item(R.drawable.ic_download, "PDF olarak", "Açılan ekranda \"PDF olarak kaydet\" seç") { savePdf() }
+            .show()
+    }
+
+    private fun fileName(): String =
+        tab.title.ifBlank { tab.pageHost }.replace(Regex("[^\\p{L}\\p{N} ._-]"), "_").trim().take(60).ifEmpty { "sayfa" }
+
+    private fun saveSource() {
+        val name = fileName()
+        web.evaluateJavascript(
+            "(function(){var d=document.doctype;return (d?new XMLSerializer().serializeToString(d)+'\\n':'')+document.documentElement.outerHTML})()"
+        ) { result ->
+            val source = JSONTokener(result ?: "null").nextValue() as? String
+            if (source == null) toast("Sayfa kaynağı alınamadı")
+            else {
+                pendingSource = source
+                // Kayıt yerini kullanıcı seçer; depolama izni gerekmez.
+                val pick = Intent(Intent.ACTION_CREATE_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("text/html")
+                    .putExtra(Intent.EXTRA_TITLE, "$name.html")
+                try {
+                    startActivityForResult(pick, REQUEST_SOURCE)
+                } catch (_: Exception) {
+                    toast("Dosya seçici açılamadı")
+                }
+            }
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_SOURCE) return
+        val source = pendingSource
+        pendingSource = null
+        val target = data?.data
+        if (resultCode != RESULT_OK || target == null) return
+        if (source == null) return toast("Kaydedilemedi, tekrar dene")
+        try {
+            contentResolver.openOutputStream(target)!!.use { it.write(source.toByteArray()) }
+            toast("HTML kaydedildi")
+        } catch (e: Exception) {
+            toast("Kaydedilemedi: ${e.message}")
+        }
+    }
+
+    private fun savePdf() {
+        val name = fileName()
+        try {
+            getSystemService(PrintManager::class.java)
+                .print(name, web.createPrintDocumentAdapter(name), PrintAttributes.Builder().build())
+        } catch (e: Exception) {
+            toast("PDF oluşturulamadı: ${e.message}")
+        }
     }
 
     private fun share(url: String) {
@@ -1091,6 +1183,7 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        private const val REQUEST_SOURCE = 41
         private val PLUGIN_TEMPLATE = """
             // ==UserScript==
             // @name         Yeni Eklenti
