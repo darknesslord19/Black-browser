@@ -3,12 +3,12 @@ package app.black.browser
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.app.AlertDialog
 import android.app.Dialog
 import android.app.DownloadManager
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -42,6 +42,8 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.Switch
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
@@ -103,6 +105,8 @@ class MainActivity : Activity() {
     private lateinit var shield: TextView
     private lateinit var linkDot: View
     private lateinit var tabCount: TextView
+    private lateinit var backButton: ImageView
+    private lateinit var forwardButton: ImageView
     private lateinit var playButton: TextView
 
     private var fullView: View? = null
@@ -179,6 +183,14 @@ class MainActivity : Activity() {
         setOnClickListener { onClick() }
     }
 
+    private fun iconButton(res: Int, onClick: () -> Unit) = ImageView(this).apply {
+        setImageResource(res)
+        imageTintList = ColorStateList.valueOf(INK)
+        scaleType = ImageView.ScaleType.CENTER
+        isClickable = true
+        setOnClickListener { onClick() }
+    }
+
     private fun toast(m: String) = Toast.makeText(this, m, Toast.LENGTH_SHORT).show()
 
     private fun buildUi() {
@@ -188,7 +200,10 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(8), dp(6), dp(8), dp(4))
         }
-        shield = button("🛡", 13f) { showShield() }
+        shield = button("0", 13f) { showShield() }.apply {
+            compoundDrawablePadding = dp(4)
+            setPadding(dp(8), 0, dp(10), 0)
+        }
         linkDot = View(this).apply { visibility = View.GONE; background = rounded(MUTED, 4) }
         urlBox = EditText(this).apply {
             hint = "Ara ya da adres yaz"
@@ -206,7 +221,7 @@ class MainActivity : Activity() {
         top.addView(shield)
         top.addView(urlBox, LinearLayout.LayoutParams(0, -2, 1f))
         top.addView(linkDot, LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginStart = dp(8) })
-        top.addView(button("⟳") { web.reload() })
+        top.addView(iconButton(R.drawable.ic_refresh) { web.reload() }, LinearLayout.LayoutParams(dp(44), dp(48)))
 
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
@@ -228,15 +243,25 @@ class MainActivity : Activity() {
         })
 
         val bottom = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        tabCount = button("1", 14f) { showTabs() }
-        listOf(
-            button("‹", 26f) { if (web.canGoBack()) web.goBack() },
-            button("›", 26f) { if (web.canGoForward()) web.goForward() },
-            button("⌂", 22f) { web.loadUrl(HOME) },
-            button("＋", 20f) { newTab(null) },
-            tabCount,
-            button("☰") { showMenu() }
-        ).forEach { bottom.addView(it, LinearLayout.LayoutParams(0, dp(52), 1f)) }
+        backButton = iconButton(R.drawable.ic_back) { if (web.canGoBack()) web.goBack() }
+        forwardButton = iconButton(R.drawable.ic_forward) { if (web.canGoForward()) web.goForward() }
+        tabCount = label("1", 12f).apply {
+            gravity = Gravity.CENTER
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            background = rounded(Color.TRANSPARENT, 7, INK)
+        }
+        val tabsButton = FrameLayout(this).apply {
+            contentDescription = "Sekmeler"
+            addView(tabCount, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
+            setOnClickListener { showTabs() }
+        }
+        listOf<View>(
+            backButton,
+            forwardButton,
+            iconButton(R.drawable.ic_home) { web.loadUrl(HOME) },
+            tabsButton,
+            iconButton(R.drawable.ic_menu) { showMenu() }
+        ).forEach { bottom.addView(it, LinearLayout.LayoutParams(0, dp(54), 1f)) }
 
         root.addView(top)
         root.addView(progress, LinearLayout.LayoutParams(-1, dp(2)))
@@ -248,15 +273,21 @@ class MainActivity : Activity() {
     private fun refreshChrome() {
         if (tabs.isEmpty()) return
         if (!urlBox.hasFocus()) urlBox.setText(if (tab.url.startsWith("http")) tab.url else "")
-        tabCount.text = "▢ ${tabs.size}"
+        tabCount.text = "${tabs.size}"
+        backButton.alpha = if (web.canGoBack()) 1f else 0.35f
+        forwardButton.alpha = if (web.canGoForward()) 1f else 0.35f
         refreshBadges()
     }
 
     private fun refreshBadges() {
         if (tabs.isEmpty()) return
         val on = AdBlock.enabled && !AdBlock.isSiteAllowed(tab.pageHost)
-        shield.text = if (on) "🛡 ${tab.blocked}" else "⚠ kapalı"
+        shield.text = if (on) "${tab.blocked}" else "Kapalı"
         shield.setTextColor(if (on) GOOD else BAD)
+        val shieldIcon = getDrawable(R.drawable.ic_shield)!!.mutate()
+        shieldIcon.setTint(if (on) GOOD else BAD)
+        shieldIcon.setBounds(0, 0, dp(20), dp(20))
+        shield.setCompoundDrawables(shieldIcon, null, null, null)
         val count = synchronized(tab.media) { tab.media.size }
         playButton.visibility = if (count > 0 && fullView == null) View.VISIBLE else View.GONE
         playButton.text = "▶  Oynatıcıda aç ($count)"
@@ -480,14 +511,11 @@ class MainActivity : Activity() {
             val hit = w.hitTestResult
             val target = hit.extra
             if (target != null && target.startsWith("http") && hit.type == WebView.HitTestResult.SRC_ANCHOR_TYPE) {
-                AlertDialog.Builder(this).setTitle(target.take(80))
-                    .setItems(arrayOf("Yeni sekmede aç", "Linki kaydet", "Paylaş")) { _, i ->
-                        when (i) {
-                            0 -> newTab(target)
-                            1 -> { Library.add(this, Library.SAVED, target, target); toast("Kaydedildi") }
-                            2 -> share(target)
-                        }
-                    }.show()
+                Sheet(this, "Bağlantı", target)
+                    .item(R.drawable.ic_open, "Yeni sekmede aç") { newTab(target) }
+                    .item(R.drawable.ic_bookmark, "Linki kaydet") { Library.add(this, Library.SAVED, target, target); toast("Kaydedildi") }
+                    .item(R.drawable.ic_share, "Paylaş") { share(target) }
+                    .show()
                 true
             } else false
         }
@@ -505,11 +533,8 @@ class MainActivity : Activity() {
             newTab(url.toString())
             return
         }
-        AlertDialog.Builder(this)
-            .setTitle("Açılır pencere engellendi")
-            .setMessage(url.host)
-            .setPositiveButton("Yeni sekmede aç") { _, _ -> newTab(url.toString()) }
-            .setNegativeButton("Engelle", null)
+        Sheet(this, "Açılır pencere engellendi", "Bu sayfa şu adresi açmak istedi: ${url.host}")
+            .buttons("Engelle", "Yine de aç", { newTab(url.toString()) }) { }
             .show()
     }
 
@@ -551,13 +576,14 @@ class MainActivity : Activity() {
             val u = it.first.lowercase()
             if (u.contains("master")) 0 else if (u.contains(".m3u8") || u.contains(".mpd")) 1 else 2
         }
-        val names = sorted.map {
-            val u = Uri.parse(it.first)
-            "${u.lastPathSegment ?: "video"}\n${u.host}"
-        }.toTypedArray()
-        AlertDialog.Builder(this).setTitle("Bulunan videolar")
-            .setItems(names) { _, i -> openPlayer(sorted[i].first, sorted[i].second.referer, sorted[i].second.origin) }
-            .show()
+        val sheet = Sheet(this, "Bulunan videolar", "Oynatmak istediğini seç")
+        sorted.forEach { (address, media) ->
+            val u = Uri.parse(address)
+            sheet.item(R.drawable.ic_play, u.lastPathSegment ?: "video", u.host ?: "") {
+                openPlayer(address, media.referer, media.origin)
+            }
+        }
+        sheet.show()
     }
 
     private fun openPlayer(url: String, referer: String, origin: String?) {
@@ -582,8 +608,8 @@ class MainActivity : Activity() {
     private fun askDownload(url: String, ua: String, disposition: String?, mime: String?) {
         if (!url.startsWith("http")) return toast("Bu dosya türü indirilemiyor")
         val name = URLUtil.guessFileName(url, disposition, mime)
-        AlertDialog.Builder(this).setTitle("İndirilsin mi?").setMessage(name)
-            .setPositiveButton("İndir") { _, _ ->
+        Sheet(this, "Dosya indirilsin mi?", name)
+            .buttons("İndir") {
                 if (Build.VERSION.SDK_INT < 29 &&
                     checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
                 ) {
@@ -601,37 +627,39 @@ class MainActivity : Activity() {
                     toast("İndirilemedi: ${e.message}")
                 }
             }
-            .setNegativeButton("İptal", null).show()
+            .show()
     }
 
     // ---------- Menüler ----------
 
     private fun showMenu() {
-        val items = arrayOf(
-            "☆  Bu sayfayı kaydet", "🔖  Kayıtlı linkler", "🕘  Geçmiş", "🧩  Eklentiler",
-            "🎬  Video linkini oynat", "✳  Claude bağlantısı", "🛡  Reklam engelleyici",
-            if (desktop) "📱  Mobil görünüm" else "🖥  Masaüstü görünümü", "↗  Paylaş"
-        )
-        AlertDialog.Builder(this).setItems(items) { _, i ->
-            when (i) {
-                0 -> if (tab.url.startsWith("http")) {
-                    Library.add(this, Library.SAVED, tab.title.ifBlank { tab.url }, tab.url)
-                    toast("Kaydedildi")
-                } else toast("Kaydedilecek sayfa yok")
-                1 -> showLibrary(Library.SAVED, "Kayıtlı linkler")
-                2 -> showLibrary(Library.HISTORY, "Geçmiş")
-                3 -> showPlugins()
-                4 -> openByLink()
-                5 -> showClaude()
-                6 -> showShield()
-                7 -> {
+        val onPage = tab.url.startsWith("http")
+        val blockerOn = AdBlock.enabled && !AdBlock.isSiteAllowed(tab.pageHost)
+        Sheet(this, "Menü", if (onPage) tab.pageHost else "Black Browser")
+            .tiles(
+                Triple(R.drawable.ic_star, "Kaydet", {
+                    if (tab.url.startsWith("http")) {
+                        Library.add(this, Library.SAVED, tab.title.ifBlank { tab.url }, tab.url)
+                        toast("Kaydedildi")
+                    } else toast("Kaydedilecek sayfa yok")
+                }),
+                Triple(R.drawable.ic_share, "Paylaş", {
+                    if (tab.url.startsWith("http")) share(tab.url) else toast("Paylaşılacak sayfa yok")
+                }),
+                Triple(if (desktop) R.drawable.ic_phone else R.drawable.ic_desktop, if (desktop) "Mobil" else "Masaüstü", {
                     desktop = !desktop
                     tabs.forEach { applyUa(it.web) }
                     web.reload()
-                }
-                8 -> if (tab.url.startsWith("http")) share(tab.url)
-            }
-        }.show()
+                })
+            )
+            .item(R.drawable.ic_bookmark, "Kayıtlı linkler") { showLibrary(Library.SAVED, "Kayıtlı linkler") }
+            .item(R.drawable.ic_history, "Geçmiş") { showLibrary(Library.HISTORY, "Geçmiş") }
+            .item(R.drawable.ic_puzzle, "Eklentiler", "${Plugins.all(this).count { it.enabled }} eklenti açık") { showPlugins() }
+            .item(R.drawable.ic_play, "Video linkini oynat") { openByLink() }
+            .item(R.drawable.ic_shield, "Reklam engelleyici", if (blockerOn) "Açık" else "Kapalı",
+                if (blockerOn) GOOD else BAD) { showShield() }
+            .item(R.drawable.ic_spark, "Claude bağlantısı", if (prefs.getBoolean("link_on", false)) "Etkin" else "Kapalı") { showClaude() }
+            .show()
     }
 
     private fun share(url: String) {
@@ -640,18 +668,21 @@ class MainActivity : Activity() {
 
     private fun showShield() {
         val host = tab.pageHost
-        val items = mutableListOf(if (AdBlock.enabled) "Engelleyiciyi tamamen kapat" else "Engelleyiciyi aç")
-        if (host.isNotEmpty()) items.add(if (AdBlock.isSiteAllowed(host)) "Bu sitede korumayı aç" else "Bu sitede korumayı kapat")
-        items.add("Filtre listelerini güncelle")
-        AlertDialog.Builder(this)
-            .setTitle("Bu sayfada ${tab.blocked}, bu oturumda ${AdBlock.total.get()} engelleme")
-            .setItems(items.toTypedArray()) { _, i ->
-                when {
-                    i == 0 -> { AdBlock.setEnabled(this, !AdBlock.enabled); web.reload() }
-                    i == items.size - 1 -> updateLists(true)
-                    else -> { AdBlock.toggleSite(this, host); web.reload() }
-                }
-            }.show()
+        val sheet = Sheet(this, "Reklam engelleyici", "Bu sayfada ${tab.blocked}, bu oturumda ${AdBlock.total.get()} engelleme")
+        sheet.item(R.drawable.ic_power, if (AdBlock.enabled) "Engelleyiciyi kapat" else "Engelleyiciyi aç", "Tüm siteler için",
+            if (AdBlock.enabled) BAD else GOOD) {
+            AdBlock.setEnabled(this, !AdBlock.enabled)
+            web.reload()
+        }
+        if (host.isNotEmpty()) {
+            val allowed = AdBlock.isSiteAllowed(host)
+            sheet.item(R.drawable.ic_shield, if (allowed) "Bu sitede korumayı aç" else "Bu sitede korumayı kapat", host) {
+                AdBlock.toggleSite(this, host)
+                web.reload()
+            }
+        }
+        sheet.item(R.drawable.ic_refresh, "Filtre listelerini güncelle", "Güncel kuralları indirir") { updateLists(true) }
+        sheet.show()
     }
 
     private fun updateLists(show: Boolean) {
@@ -762,43 +793,50 @@ class MainActivity : Activity() {
             list.addView(action("＋  Eklenti yaz / yapıştır") { editPlugin(PLUGIN_TEMPLATE) { render() } })
             list.addView(action("⇩  Linkten ekle") { installFromLink { render() } })
             Plugins.all(this).forEach { p ->
-                list.addView(row(p.name, p.description + "\n" + p.matches.joinToString(", "), if (p.enabled) "✅" else "⬜",
-                    {
-                        Plugins.setEnabled(this, p.id, !p.enabled)
-                        render()
+                val card = LinearLayout(this).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    background = rounded(CARD, 14)
+                    setPadding(dp(14), dp(12), dp(10), dp(12))
+                    layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
+                    setOnClickListener {
+                        Sheet(this@MainActivity, p.name, p.description)
+                            .item(R.drawable.ic_edit, "Kodu gör / düzenle") { editPlugin(p.code) { render() } }
+                            .item(R.drawable.ic_trash, "Sil", tint = BAD) {
+                                confirm("${p.name} silinsin mi?") { Plugins.delete(this@MainActivity, p.id); render() }
+                            }
+                            .show()
+                    }
+                }
+                val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                texts.addView(label(p.name, 15f))
+                texts.addView(label(p.description + "\n" + p.matches.joinToString(", "), 12f, MUTED).apply { maxLines = 3 })
+                card.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
+                card.addView(Switch(this).apply {
+                    isChecked = p.enabled
+                    setOnCheckedChangeListener { _, checked ->
+                        Plugins.setEnabled(this@MainActivity, p.id, checked)
                         toast("Sayfayı yenileyince uygulanır")
-                    },
-                    {
-                        AlertDialog.Builder(this).setTitle(p.name).setItems(arrayOf("Kodu gör / düzenle", "Sil")) { _, i ->
-                            if (i == 0) editPlugin(p.code) { render() }
-                            else confirm("${p.name} silinsin mi?") { Plugins.delete(this, p.id); render() }
-                        }.show()
-                    }))
+                        main.post { render() }
+                    }
+                })
+                list.addView(card)
             }
         }
         render()
     }
 
     private fun editPlugin(code: String, done: () -> Unit) {
-        val box = EditText(this).apply {
-            setText(code)
-            typeface = android.graphics.Typeface.MONOSPACE
-            textSize = 12f
-            gravity = Gravity.TOP
-            minLines = 12
-            maxLines = 18
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-        }
-        AlertDialog.Builder(this).setTitle("Eklenti kodu").setView(box)
-            .setPositiveButton("Kaydet ve aç") { _, _ ->
-                try {
-                    Plugins.save(this, box.text.toString(), true)
-                    done()
-                } catch (e: Exception) {
-                    toast(e.message ?: "Kaydedilemedi")
-                }
+        val sheet = Sheet(this, "Eklenti kodu", "Yalnızca okuyup güvendiğin kodu kaydet")
+        val box = sheet.input("// ==UserScript==", code, code = true)
+        sheet.buttons("Kaydet ve aç") {
+            try {
+                Plugins.save(this, box.text.toString(), true)
+                done()
+            } catch (e: Exception) {
+                toast(e.message ?: "Kaydedilemedi")
+                editPlugin(box.text.toString(), done)
             }
-            .setNegativeButton("İptal", null).show()
+        }.show()
     }
 
     /** İndirilen kod önce gösterilir; kullanıcı onaylamadan kurulmaz. */
@@ -824,46 +862,33 @@ class MainActivity : Activity() {
     }
 
     private fun askText(title: String, hint: String, ok: (String) -> Unit) {
-        val box = EditText(this).apply { this.hint = hint; setSingleLine(true) }
-        AlertDialog.Builder(this).setTitle(title).setView(box)
-            .setPositiveButton("Tamam") { _, _ -> ok(box.text.toString().trim()) }
-            .setNegativeButton("İptal", null).show()
+        val sheet = Sheet(this, title)
+        val box = sheet.input(hint)
+        sheet.buttons("Tamam") { ok(box.text.toString().trim()) }.show()
     }
 
     private fun confirm(message: String, ok: () -> Unit) {
-        AlertDialog.Builder(this).setMessage(message)
-            .setPositiveButton("Evet") { _, _ -> ok() }
-            .setNegativeButton("Hayır", null).show()
+        Sheet(this, "Emin misin?", message).buttons("Evet", onPrimary = ok).show()
     }
 
     // ---------- Claude bağlantısı ----------
 
     private fun showClaude() {
-        val box = EditText(this).apply {
-            hint = "https://sunucun.onrender.com/mcp/ANAHTAR"
-            setText(prefs.getString("link", ""))
-            setSingleLine(true)
-            textSize = 13f
-        }
-        AlertDialog.Builder(this)
-            .setTitle("Claude bağlantısı")
-            .setMessage("Bağlıyken Claude açık sekmeleri görebilir, sayfalarda tıklayıp yazabilir, kod çalıştırabilir ve eklenti ekleyebilir. Adresi kimseyle paylaşma.")
-            .setView(box)
-            .setPositiveButton("Bağlan") { _, _ ->
-                val v = box.text.toString().trim()
-                if (ClaudeLink.parse(v) == null) toast("Adres https://…/mcp/ANAHTAR biçiminde olmalı")
-                else {
-                    prefs.edit().putString("link", v).putBoolean("link_on", true).apply()
-                    if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
-                    startLink()
-                }
-            }
-            .setNeutralButton("Bağlantıyı kes") { _, _ ->
-                prefs.edit().putBoolean("link_on", false).apply()
+        val sheet = Sheet(this, "Claude bağlantısı",
+            "Bağlıyken Claude sekmeleri görür, tıklar, yazar, kod çalıştırır ve eklenti ekler. Adresi kimseyle paylaşma.")
+        val box = sheet.input("https://sunucun.onrender.com/mcp/ANAHTAR", prefs.getString("link", "") ?: "")
+        sheet.buttons("Bağlan", "Bağlantıyı kes", {
+            prefs.edit().putBoolean("link_on", false).apply()
+            startLink()
+        }) {
+            val v = box.text.toString().trim()
+            if (ClaudeLink.parse(v) == null) toast("Adres https://…/mcp/ANAHTAR biçiminde olmalı")
+            else {
+                prefs.edit().putString("link", v).putBoolean("link_on", true).apply()
+                if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
                 startLink()
             }
-            .setNegativeButton("İptal", null)
-            .show()
+        }.show()
     }
 
     private fun startLink() {
