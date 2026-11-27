@@ -16,6 +16,8 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.PowerManager
+import android.provider.Settings
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
@@ -1031,6 +1033,18 @@ class MainActivity : Activity() {
         }.show()
     }
 
+    /** Bağlantı açıkken telefon pili uygulamayı arka planda uyutursa bağlantı sessizce kopar. */
+    private fun askBatteryExemption() {
+        try {
+            val pm = getSystemService(PowerManager::class.java)
+            if (pm.isIgnoringBatteryOptimizations(packageName) || prefs.getBoolean("bat_asked", false)) return
+            prefs.edit().putBoolean("bat_asked", true).apply()
+            startActivity(
+                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))
+            )
+        } catch (_: Exception) { }
+    }
+
     private fun startLink() {
         link?.stop()
         link = null
@@ -1046,6 +1060,7 @@ class MainActivity : Activity() {
         try {
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(service) else startService(service)
         } catch (_: Exception) { }
+        askBatteryExemption()
         var current: ClaudeLink? = null
         current = ClaudeLink(target.first, target.second, { ok ->
             main.post { if (link === current) (linkDot.background as GradientDrawable).setColor(if (ok) GOOD else BAD) }

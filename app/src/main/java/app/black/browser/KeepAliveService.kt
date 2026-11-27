@@ -32,15 +32,18 @@ class KeepAliveService : Service() {
             .build()
         if (Build.VERSION.SDK_INT >= 29) startForeground(1, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         else startForeground(1, note)
-        if (lock == null) {
+        // Süresiz kilit: eskiden 1 saatte kendiliğinden düşüyor ve bağlantı sessizce kopuyordu.
+        if (lock?.isHeld != true) {
             lock = getSystemService(PowerManager::class.java)
-                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "black:link").apply { acquire(60 * 60 * 1000L) }
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "black:link").apply { setReferenceCounted(false); acquire() }
         }
-        return START_NOT_STICKY
+        // Sistem servisi kapatırsa (bellek baskısı vb.) yeniden başlatmayı dener.
+        return START_STICKY
     }
 
     override fun onDestroy() {
         lock?.let { if (it.isHeld) it.release() }
+        lock = null
         super.onDestroy()
     }
 }
