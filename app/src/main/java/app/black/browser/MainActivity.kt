@@ -366,6 +366,12 @@ class MainActivity : Activity() {
             if (!url.startsWith("http://") && !url.startsWith("https://")) return
             main.post { if (allowBridge()) openPlayer(url, tab.url, null) }
         }
+
+        // Yalnızca uygulamanın kendi ana sayfasından çağrılabilir; başka bir site çağıramaz.
+        @JavascriptInterface
+        fun removeSaved(url: String) {
+            main.post { if (tab.url == HOME) Library.remove(this@MainActivity, Library.SAVED, url) }
+        }
     }
 
     /** Köprüyü sayfalar da çağırabilir; art arda çağrılar yok sayılır. */

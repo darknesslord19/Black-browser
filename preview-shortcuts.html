@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Önizleme: Kayıtlı linkler</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{min-height:100vh;background:radial-gradient(circle at 50% 0,#23204a,#0e0f14 55%);color:#eef0f6;font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:8vh 20px 24px}
+  h1{font-size:30px;letter-spacing:-.5px}h1 span{color:#7c6cff}
+  p.tagline{color:#8a8fa3;margin:6px 0 26px;font-size:14px}
+  form{width:100%;max-width:520px}
+  input{width:100%;padding:16px 20px;border-radius:28px;border:1px solid #2c2f3d;background:#191b24;color:#fff;font-size:16px;outline:none}
+  input:focus{border-color:#7c6cff}
+
+  section{width:100%;max-width:520px;margin-top:28px}
+  h2{font-size:13px;color:#8a8fa3;margin-bottom:10px;font-weight:600;display:flex;align-items:center;justify-content:space-between}
+  h2 .edit{color:#7c6cff;font-weight:600;cursor:pointer}
+
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+  .tile{position:relative;text-decoration:none;color:#c9ccda;font-size:12px;text-align:center}
+  .tile b{display:flex;align-items:center;justify-content:center;width:56px;height:56px;margin:0 auto 6px;border-radius:18px;background:#191b24;border:1px solid #2c2f3d;overflow:hidden;font-size:22px;color:#7c6cff}
+  .tile b img{width:28px;height:28px;object-fit:contain}
+  .tile span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.3;height:2.6em;word-break:break-word}
+
+  .remove{position:absolute;top:-4px;right:6px;width:20px;height:20px;border-radius:10px;background:#2c2f3d;border:1px solid #3a3d4d;color:#ff6b6b;font-size:12px;line-height:18px;display:none}
+  .edit-mode .remove{display:block}
+  .edit-mode .tile b{animation:wiggle .22s infinite}
+  @keyframes wiggle{0%,100%{transform:rotate(-1.2deg)}50%{transform:rotate(1.2deg)}}
+
+  .add b{color:#8a8fa3;font-size:26px;font-weight:300}
+</style>
+</head>
+<body>
+  <h1>Black <span>Browser</span></h1>
+  <p class="tagline">Reklamsız gezin, filmini kendi oynatıcında izle</p>
+  <form action="https://www.google.com/search"><input name="q" placeholder="Web'de ara" autocomplete="off"></form>
+
+  <section>
+    <h2>Hızlı erişim</h2>
+    <div class="grid">
+      <a class="tile" href="https://www.google.com"><b><img src="https://www.google.com/s2/favicons?sz=64&domain=google.com" onerror="this.parentElement.textContent='G'"></b>Google</a>
+      <a class="tile" href="https://m.youtube.com"><b><img src="https://www.google.com/s2/favicons?sz=64&domain=youtube.com" onerror="this.parentElement.textContent='▶'"></b>YouTube</a>
+      <a class="tile" href="https://github.com"><b><img src="https://www.google.com/s2/favicons?sz=64&domain=github.com" onerror="this.parentElement.textContent='⌥'"></b>GitHub</a>
+      <a class="tile" href="https://claude.ai"><b><img src="https://www.google.com/s2/favicons?sz=64&domain=claude.ai" onerror="this.parentElement.textContent='✳'"></b>Claude</a>
+    </div>
+  </section>
+
+  <section id="saved-section">
+    <h2>Kayıtlı linkler <span class="edit" onclick="document.getElementById('saved-grid').classList.toggle('edit-mode')">Düzenle</span></h2>
+    <div class="grid" id="saved-grid">
+      <a class="tile" href="#"><b><img src="https://www.google.com/s2/favicons?sz=64&domain=netflix.com" onerror="this.parentElement.textContent='N'"></b><span>Netflix</span><button class="remove" onclick="event.preventDefault();this.closest('.tile').remove()">✕</button></a>
+      <a class="tile" href="#"><b><img src="https://www.google.com/s2/favicons?sz=64&domain=spotify.com" onerror="this.parentElement.textContent='S'"></b><span>Spotify</span><button class="remove" onclick="event.preventDefault();this.closest('.tile').remove()">✕</button></a>
+      <a class="tile" href="#"><b><img src="https://www.google.com/s2/favicons?sz=64&domain=reddit.com" onerror="this.parentElement.textContent='R'"></b><span>Reddit</span><button class="remove" onclick="event.preventDefault();this.closest('.tile').remove()">✕</button></a>
+      <a class="tile" href="#"><b><img src="https://www.google.com/s2/favicons?sz=64&domain=twitter.com" onerror="this.parentElement.textContent='X'"></b><span>X</span><button class="remove" onclick="event.preventDefault();this.closest('.tile').remove()">✕</button></a>
+      <a class="tile" href="#"><b><img src="https://www.google.com/s2/favicons?sz=64&domain=instagram.com" onerror="this.parentElement.textContent='I'"></b><span>Instagram ama çok uzun isim</span><button class="remove" onclick="event.preventDefault();this.closest('.tile').remove()">✕</button></a>
+      <a class="tile" href="#"><b><img src="https://www.google.com/s2/favicons?sz=64&domain=wikipedia.org" onerror="this.parentElement.textContent='W'"></b><span>Wikipedia</span><button class="remove" onclick="event.preventDefault();this.closest('.tile').remove()">✕</button></a>
+      <a class="tile add" href="#" onclick="alert('Linki kaydet: ☰ menüden \'Bu sayfayı kaydet\\' veya uzun bas > Linki kaydet')"><b>＋</b><span>Ekle</span></a>
+    </div>
+  </section>
+
+  <section>
+    <h2>Son gezilenler</h2>
+    <div class="grid">
+      <a class="tile" href="#"><b><img src="https://www.google.com/s2/favicons?sz=64&domain=github.com" onerror="this.parentElement.textContent='G'"></b><span>GitHub: Black Browser</span></a>
+      <a class="tile" href="#"><b><img src="https://www.google.com/s2/favicons?sz=64&domain=wikipedia.org" onerror="this.parentElement.textContent='W'"></b><span>Vikipedi</span></a>
+    </div>
+  </section>
+</body>
+</html>
