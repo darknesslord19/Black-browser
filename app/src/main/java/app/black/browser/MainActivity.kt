@@ -993,12 +993,37 @@ class MainActivity : Activity() {
         setOnClickListener { onClick() }
     }
 
+    /** Yazısız, yan yana iki büyük ikon düğmesi (yeni sekme / gizli sekme). */
+    private fun iconTileRow(vararg items: Pair<Int, () -> Unit>): View {
+        val row = LinearLayout(this)
+        items.forEachIndexed { i, (res, onClick) ->
+            val tile = LinearLayout(this).apply {
+                gravity = Gravity.CENTER
+                background = rounded(CARD, 16)
+                setPadding(0, dp(16), 0, dp(16))
+                setOnClickListener { onClick() }
+            }
+            tile.addView(ImageView(this).apply {
+                setImageResource(res)
+                imageTintList = ColorStateList.valueOf(INK)
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
+            }, LinearLayout.LayoutParams(dp(26), dp(26)))
+            row.addView(tile, LinearLayout.LayoutParams(0, dp(56), 1f).apply { if (i > 0) marginStart = dp(10) })
+        }
+        return row
+    }
+
     private fun showTabs() {
         val (dialog, list) = sheet("Sekmeler")
         fun render() {
             list.removeAllViews()
-            list.addView(action("＋  Yeni sekme") { newTab(null); dialog.dismiss() })
-            list.addView(action("🕶  Gizli sekme") { newTab(null, incognito = true); dialog.dismiss() })
+            list.addView(
+                iconTileRow(
+                    R.drawable.ic_plus to { newTab(null); dialog.dismiss() },
+                    R.drawable.ic_incognito to { newTab(null, incognito = true); dialog.dismiss() }
+                ),
+                LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) }
+            )
             tabs.forEachIndexed { i, t ->
                 val base = if (t.url.startsWith("http")) t.title.ifBlank { t.url } else "Yeni sekme"
                 val name = (if (i == active) "● " else "") + (if (t.incognito) "🕶 " else "") + base
