@@ -654,6 +654,11 @@ class MainActivity : Activity() {
             newTab(url.toString())
             return
         }
+        if (prefs.getBoolean("popup_silent", false)) {
+            from.blocked++
+            refreshBadges()
+            return
+        }
         Sheet(this, "Açılır pencere engellendi", "Bu sayfa şu adresi açmak istedi: ${url.host}")
             .buttons("Engelle", "Yine de aç", { newTab(url.toString()) }) { }
             .show()
@@ -941,6 +946,12 @@ class MainActivity : Activity() {
                 AdBlock.toggleSite(this, host)
                 web.reload()
             }
+        }
+        val silent = prefs.getBoolean("popup_silent", false)
+        sheet.item(R.drawable.ic_shield, if (silent) "Açılır pencereler: sormadan engelle" else "Açılır pencereler: sor",
+            "Her açılır pencerede \"Yine de aç / Engelle\" diyaloğu çıkmasın istersen aç", if (silent) GOOD else MUTED) {
+            prefs.edit().putBoolean("popup_silent", !silent).apply()
+            toast(if (!silent) "Açılır pencereler artık sormadan engellenecek" else "Açılır pencerelerde yine soru sorulacak")
         }
         sheet.item(R.drawable.ic_refresh, "Filtre listelerini güncelle", "Güncel kuralları indirir") { updateLists(true) }
         sheet.show()
