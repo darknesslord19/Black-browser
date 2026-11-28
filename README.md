@@ -16,10 +16,15 @@ Uygulamayı dağıtacaksan gizli bir imza anahtarına geç.
 - **Reklam engelleme:** yerleşik liste + StevenBlack, Peter Lowe ve AdGuard Türkçe listeleri, açılır pencere engelleme, boş reklam kutusu gizleme, site bazında kapatma. Her reklamı yakalamaz.
 - **Film oynatıcı:** HLS, DASH, MP4/MKV/WebM; kaldığın yerden devam, çift dokunarak 10 sn sarma, hız, altyazı, görüntü sığdırma, PiP.
   Sayfada videoyu başlat, **▶ Oynatıcıda aç** düğmesine bas. DRM korumalı yayınlar ve adresi uzantısız videolar bulunmayabilir.
+- **Sayfada bul:** **☰ > Sayfada bul** ya da arama kutusundan; eşleşmeleri vurgular, ‹ › ile gezinir.
+- **Gizli sekme:** **Sekmeler > 🕶 Gizli sekme** ya da **☰ > Gizli sekme aç**. Geçmişe yazmaz. Not: Android WebView'de çerez alanı tüm sekmelerle ortaktır; bu VPN ya da tam bir izolasyon değildir.
+- **Uygulama kilidi:** **☰ > Uygulama kilidi**'nden bir PIN belirle. Açıkken uygulama arka plandan her dönüşünde PIN sorar (oynatıcı, yazdırma ve dosya kaydetme gibi uygulama içi geçişler sormaz).
 
 ## Hazır eklentiler
 Hepsi kapalı gelir; **☰ > Eklentiler** içinden açıp sayfayı yenile.
 Sinema Modu, İntro Atla, Katman Temizleyici, Çerez Uyarısı Gizle, Video Bulucu, Yazı Büyütücü, Yukarı Çık, Karanlık Mod, Video Hız Düğmesi.
+
+**☰ > Eklentiler > 🏪 Eklenti galerisi** ayrıca şu eklentileri listeler, tek dokunuşla indirir (kod kaydedilmeden önce gösterilir): Video Sniffer, Afiş Vitrini, YouTube Reklam Atlatıcı (normal/hızlı). Galeri listesi `plugins/manifest.json`'dan okunur; yeni bir eklentiyi galeriye eklemek için o dosyayı ve `.user.js`'i `plugins/` klasörüne ekleyip reponun `main` dalına gönder.
 
 ## Sayfa kaydetme ve video linkleri
 - **☰ > Sayfayı indir:** sayfanın o anki HTML kodu (özgün sunucu yanıtı değil; iframe içerikleri dahil değil) ya da yazdırma ekranından PDF.

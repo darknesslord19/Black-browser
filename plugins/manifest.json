@@ -1,0 +1,22 @@
+[
+  {
+    "file": "video-sniffer.user.js",
+    "name": "Video Sniffer",
+    "description": "Sayfadaki video linkini yakalar ve kendi oynatıcında açmayı önerir"
+  },
+  {
+    "file": "afis-vitrini.user.js",
+    "name": "Afiş Vitrini",
+    "description": "Film sitesindeki afişleri vitrinde gösterir; afişe basınca videoyu açmayı dener"
+  },
+  {
+    "file": "youtube-reklam.user.js",
+    "name": "YouTube Reklam Atlatıcı",
+    "description": "Video reklamlarını geçmeyi dener, sponsorlu kartları gizler"
+  },
+  {
+    "file": "youtube-reklam-hizli.user.js",
+    "name": "YouTube Reklam Atlatıcı (Hızlı)",
+    "description": "Reklam başlayınca sessizce geçmeyi dener; reklam bir an görünebilir"
+  }
+]

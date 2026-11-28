@@ -84,7 +84,7 @@ class MainActivity : Activity() {
 
     private class Media(val referer: String, val origin: String?)
 
-    private class Tab(val web: WebView) {
+    private class Tab(val web: WebView, val incognito: Boolean = false) {
         var title = ""
         var url = ""
         @Volatile var pageUrl = ""
@@ -114,7 +114,11 @@ class MainActivity : Activity() {
     private lateinit var backButton: ImageView
     private lateinit var forwardButton: ImageView
     private lateinit var starButton: ImageView
+    private lateinit var incognitoBadge: ImageView
     private lateinit var playButton: TextView
+    private lateinit var findBar: LinearLayout
+    private lateinit var findBox: EditText
+    private lateinit var findCount: TextView
 
     private var fullView: View? = null
     private var fullCallback: WebChromeClient.CustomViewCallback? = null
@@ -122,6 +126,9 @@ class MainActivity : Activity() {
     private var desktop = false
     private var lastBridgeCall = 0L
     private var pendingSource: String? = null
+    private var lockView: View? = null
+    private var locked = false
+    private var skipNextLock = false
 
     private var link: ClaudeLink? = null
     @Volatile private var navLatch: CountDownLatch? = null
@@ -142,6 +149,7 @@ class MainActivity : Activity() {
         startLink()
         // Filtre listeleri üç günde bir yenilenir.
         if (System.currentTimeMillis() - prefs.getLong("lists_at", 0) > 3 * 86_400_000L) updateLists(false)
+        if (AppLock.enabled(this)) { locked = true; showLockScreen() }
     }
 
     override fun onNewIntent(intent: Intent?) {
@@ -152,6 +160,13 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         tabs.forEach { it.web.onResume() }
+        if (locked) showLockScreen()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (AppLock.enabled(this) && !skipNextLock) locked = true
+        skipNextLock = false
     }
 
     override fun onDestroy() {
@@ -164,6 +179,8 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         when {
+            locked -> moveTaskToBack(true)
+            findBar.visibility == View.VISIBLE -> hideFind()
             fullView != null -> exitFullscreen()
             web.canGoBack() -> web.goBack()
             tabs.size > 1 -> closeTab(active)
@@ -230,11 +247,49 @@ class MainActivity : Activity() {
             setOnEditorActionListener { _, _, _ -> openInput(text.toString()); true }
         }
         top.addView(shield)
+        incognitoBadge = iconButton(R.drawable.ic_incognito) {
+            toast("Gizli sekme: geçmişe yazmaz. Çerezler diğer sekmelerle ortak (Android sınırı).")
+        }.apply {
+            visibility = View.GONE
+            imageTintList = ColorStateList.valueOf(ACCENT)
+        }
+        top.addView(incognitoBadge, LinearLayout.LayoutParams(dp(30), dp(48)))
         top.addView(urlBox, LinearLayout.LayoutParams(0, -2, 1f))
         starButton = iconButton(R.drawable.ic_star) { toggleSaveCurrent() }
         top.addView(starButton, LinearLayout.LayoutParams(dp(40), dp(48)))
         top.addView(linkDot, LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginStart = dp(8) })
         top.addView(iconButton(R.drawable.ic_refresh) { web.reload() }, LinearLayout.LayoutParams(dp(44), dp(48)))
+
+        findBar = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            background = rounded(CARD, 0)
+            setPadding(dp(10), dp(6), dp(6), dp(6))
+            visibility = View.GONE
+        }
+        findBox = EditText(this).apply {
+            hint = "Sayfada ara"
+            setHintTextColor(MUTED)
+            setTextColor(INK)
+            textSize = 14f
+            setSingleLine(true)
+            background = rounded(BG, 16, LINE)
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
+            setOnEditorActionListener { _, _, _ -> web.findNext(true); true }
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun afterTextChanged(s: Editable?) {}
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {
+                    if (s.isNullOrEmpty()) { web.clearMatches(); findCount.text = "0/0" } else web.findAllAsync(s.toString())
+                }
+            })
+        }
+        findCount = label("0/0", 12f, MUTED).apply { setPadding(dp(8), 0, dp(8), 0) }
+        findBar.addView(findBox, LinearLayout.LayoutParams(0, -2, 1f))
+        findBar.addView(findCount)
+        findBar.addView(button("‹", 20f) { web.findNext(false) })
+        findBar.addView(button("›", 20f) { web.findNext(true) })
+        findBar.addView(button("✕", 16f) { hideFind() })
 
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
@@ -277,6 +332,7 @@ class MainActivity : Activity() {
         ).forEach { bottom.addView(it, LinearLayout.LayoutParams(0, dp(54), 1f)) }
 
         root.addView(top)
+        root.addView(findBar)
         root.addView(progress, LinearLayout.LayoutParams(-1, dp(2)))
         root.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
         root.addView(bottom)
@@ -291,7 +347,21 @@ class MainActivity : Activity() {
         forwardButton.alpha = if (web.canGoForward()) 1f else 0.35f
         val saved = tab.url.startsWith("http") && Library.list(this, Library.SAVED).any { it.url == tab.url }
         starButton.imageTintList = ColorStateList.valueOf(if (saved) ACCENT else MUTED)
+        incognitoBadge.visibility = if (tab.incognito) View.VISIBLE else View.GONE
         refreshBadges()
+    }
+
+    private fun showFind() {
+        findBar.visibility = View.VISIBLE
+        findBox.requestFocus()
+        getSystemService(InputMethodManager::class.java).showSoftInput(findBox, InputMethodManager.SHOW_IMPLICIT)
+    }
+
+    private fun hideFind() {
+        findBar.visibility = View.GONE
+        findBox.setText("")
+        web.clearMatches()
+        getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(findBox.windowToken, 0)
     }
 
     /** Üst çubuktaki yıldıza basınca geçerli sayfayı kayıtlı linklere ekler ya da kaldırır. */
@@ -344,8 +414,8 @@ class MainActivity : Activity() {
 
     // ---------- Sekmeler ve WebView ----------
 
-    private fun newTab(url: String?, load: Boolean = true): Tab {
-        val t = Tab(WebView(this))
+    private fun newTab(url: String?, load: Boolean = true, incognito: Boolean = false): Tab {
+        val t = Tab(WebView(this), incognito)
         setup(t)
         tabs.add(t)
         holder.addView(t.web, FrameLayout.LayoutParams(-1, -1))
@@ -359,6 +429,7 @@ class MainActivity : Activity() {
         tabs.forEachIndexed { n, t -> t.web.visibility = if (n == i) View.VISIBLE else View.GONE }
         progress.visibility = View.INVISIBLE
         urlBox.clearFocus()
+        if (findBar.visibility == View.VISIBLE) hideFind()
         refreshChrome()
     }
 
@@ -432,6 +503,9 @@ class MainActivity : Activity() {
         applyUa(w)
         CookieManager.getInstance().setAcceptThirdPartyCookies(w, true)
         w.addJavascriptInterface(Bridge(), "BlackNative")
+        w.setFindListener { active2, total, _ ->
+            if (t === tabs.getOrNull(active)) findCount.text = "${if (total > 0) active2 + 1 else 0}/$total"
+        }
 
         w.webViewClient = object : WebViewClient() {
             // Arka plan iş parçacığında çalışır.
@@ -466,7 +540,7 @@ class MainActivity : Activity() {
                         request.isForMainFrame && !request.hasGesture() && AdBlock.shouldBlock(u, t.pageHost)
                     }
                     "tel", "mailto" -> {
-                        if (request.hasGesture()) try { startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (_: Exception) { }
+                        if (request.hasGesture()) try { skipNextLock = true; startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (_: Exception) { }
                         true
                     }
                     else -> true
@@ -492,7 +566,7 @@ class MainActivity : Activity() {
                     // document-start betikleri erken çalışamadıysa burada bir kez daha denenir.
                     (Plugins.scriptsFor(this@MainActivity, url, true) + Plugins.scriptsFor(this@MainActivity, url, false))
                         .forEach { view.evaluateJavascript(it, null) }
-                    Library.add(this@MainActivity, Library.HISTORY, view.title ?: url, url)
+                    if (!t.incognito) Library.add(this@MainActivity, Library.HISTORY, view.title ?: url, url)
                 }
                 if (t === tabs.getOrNull(active)) refreshChrome()
                 if (view === navTarget) navLatch?.countDown()
@@ -643,6 +717,7 @@ class MainActivity : Activity() {
             .putExtra("ua", web.settings.userAgentString)
             .putStringArrayListExtra("subs", subs)
         web.onPause()
+        skipNextLock = true
         startActivity(i)
     }
 
@@ -699,6 +774,8 @@ class MainActivity : Activity() {
                     web.reload()
                 })
             )
+            .item(R.drawable.ic_search, "Sayfada bul") { showFind() }
+            .item(R.drawable.ic_incognito, "Gizli sekme aç") { newTab(null, incognito = true) }
             .item(R.drawable.ic_play, "Video linkleri", "${synchronized(tab.media) { tab.media.size }} link bulundu") { showVideoLinks() }
             .item(R.drawable.ic_download, "Sayfayı indir", "HTML kaynağı ya da PDF") { showSavePage() }
             .item(R.drawable.ic_bookmark, "Kayıtlı linkler") { showLibrary(Library.SAVED, "Kayıtlı linkler") }
@@ -708,6 +785,8 @@ class MainActivity : Activity() {
             .item(R.drawable.ic_shield, "Reklam engelleyici", if (blockerOn) "Açık" else "Kapalı",
                 if (blockerOn) GOOD else BAD) { showShield() }
             .item(R.drawable.ic_globe, "Güvenli DNS", SecureDns.name(SecureDns.endpoint(this))) { showDns() }
+            .item(R.drawable.ic_lock, "Uygulama kilidi", if (AppLock.enabled(this)) "Açık" else "Kapalı",
+                if (AppLock.enabled(this)) GOOD else MUTED) { showAppLock() }
             .item(R.drawable.ic_spark, "Claude bağlantısı", if (prefs.getBoolean("link_on", false)) "Etkin" else "Kapalı") { showClaude() }
             .show()
     }
@@ -805,6 +884,7 @@ class MainActivity : Activity() {
                     .setType("text/html")
                     .putExtra(Intent.EXTRA_TITLE, "$name.html")
                 try {
+                    skipNextLock = true
                     startActivityForResult(pick, REQUEST_SOURCE)
                 } catch (_: Exception) {
                     toast("Dosya seçici açılamadı")
@@ -834,6 +914,7 @@ class MainActivity : Activity() {
     private fun savePdf() {
         val name = fileName()
         try {
+            skipNextLock = true
             getSystemService(PrintManager::class.java)
                 .print(name, web.createPrintDocumentAdapter(name), PrintAttributes.Builder().build())
         } catch (e: Exception) {
@@ -842,6 +923,7 @@ class MainActivity : Activity() {
     }
 
     private fun share(url: String) {
+        skipNextLock = true
         startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url), "Paylaş"))
     }
 
@@ -916,9 +998,11 @@ class MainActivity : Activity() {
         fun render() {
             list.removeAllViews()
             list.addView(action("＋  Yeni sekme") { newTab(null); dialog.dismiss() })
+            list.addView(action("🕶  Gizli sekme") { newTab(null, incognito = true); dialog.dismiss() })
             tabs.forEachIndexed { i, t ->
-                val name = if (t.url.startsWith("http")) t.title.ifBlank { t.url } else "Yeni sekme"
-                list.addView(row((if (i == active) "● " else "") + name, if (t.url.startsWith("http")) t.url else "", "✕",
+                val base = if (t.url.startsWith("http")) t.title.ifBlank { t.url } else "Yeni sekme"
+                val name = (if (i == active) "● " else "") + (if (t.incognito) "🕶 " else "") + base
+                list.addView(row(name, if (t.url.startsWith("http")) t.url else "", "✕",
                     { closeTab(i); render() }, { selectTab(i); dialog.dismiss() }))
             }
         }
@@ -969,6 +1053,7 @@ class MainActivity : Activity() {
         val (_, list) = sheet("Eklentiler")
         fun render() {
             list.removeAllViews()
+            list.addView(action("🏪  Eklenti galerisi") { showGallery() })
             list.addView(action("＋  Eklenti yaz / yapıştır") { editPlugin(PLUGIN_TEMPLATE) { render() } })
             list.addView(action("⇩  Linkten ekle") { installFromLink { render() } })
             Plugins.all(this).forEach { p ->
@@ -1050,6 +1135,149 @@ class MainActivity : Activity() {
         Sheet(this, "Emin misin?", message).buttons("Evet", onPrimary = ok).show()
     }
 
+    // ---------- Uygulama kilidi ----------
+
+    private fun showAppLock() {
+        val hasPin = AppLock.hasPin(this)
+        val on = AppLock.enabled(this)
+        val sheet = Sheet(this, "Uygulama kilidi", "Uygulama arka plandan dönünce PIN sorulur.")
+        sheet.item(R.drawable.ic_lock, if (!hasPin) "PIN belirle" else if (on) "Kilidi kapat" else "Kilidi aç",
+            if (hasPin) "PIN kayıtlı" else "Henüz PIN yok", if (on) GOOD else ACCENT) {
+            when {
+                !hasPin -> setupPin()
+                on -> { AppLock.setEnabled(this, false); toast("Kilit kapatıldı") }
+                else -> { AppLock.setEnabled(this, true); toast("Kilit açıldı") }
+            }
+        }
+        if (hasPin) {
+            sheet.item(R.drawable.ic_edit, "PIN değiştir") { setupPin() }
+            sheet.item(R.drawable.ic_trash, "PIN'i kaldır", tint = BAD) {
+                confirm("PIN silinsin ve kilit kapansın mı?") { AppLock.clear(this); toast("Kilit kaldırıldı") }
+            }
+        }
+        sheet.show()
+    }
+
+    private fun setupPin() {
+        val sheet = Sheet(this, "PIN belirle", "4-6 haneli rakam, uygulamayı açmak için kullanılır")
+        val box = sheet.input("PIN")
+        box.inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        sheet.buttons("Kaydet") {
+            val v = box.text.toString()
+            if (v.length !in 4..6 || !v.all { it.isDigit() }) {
+                toast("4-6 haneli rakam gir")
+                setupPin()
+            } else {
+                AppLock.setPin(this, v)
+                toast("Kilit kuruldu")
+            }
+        }.show()
+    }
+
+    /** Dekoru kaplayan tam ekran kilit katmanı; uygulamanın kendi ekranları (PlayerActivity, yazdırma, dosya seçici vb.) için önceden skipNextLock=true verilir. */
+    private fun showLockScreen() {
+        if (lockView != null) return
+        val box = FrameLayout(this).apply { setBackgroundColor(BG) }
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(32), 0, dp(32), 0)
+        }
+        panel.addView(label("🔒", 40f).apply { gravity = Gravity.CENTER; setPadding(0, 0, 0, dp(8)) })
+        panel.addView(label("Black Browser kilitli", 16f).apply { gravity = Gravity.CENTER; setPadding(0, 0, 0, dp(20)) })
+        val err = label("", 13f, BAD).apply { gravity = Gravity.CENTER }
+        val pin = EditText(this).apply {
+            hint = "PIN"
+            setHintTextColor(MUTED)
+            setTextColor(INK)
+            textSize = 18f
+            gravity = Gravity.CENTER
+            setSingleLine(true)
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            background = rounded(CARD, 14, LINE)
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            imeOptions = EditorInfo.IME_ACTION_DONE
+        }
+        fun tryUnlock() {
+            if (AppLock.check(this, pin.text.toString())) {
+                locked = false
+                (window.decorView as ViewGroup).removeView(lockView)
+                lockView = null
+            } else {
+                err.text = "Yanlış PIN"
+                pin.text.clear()
+            }
+        }
+        pin.setOnEditorActionListener { _, _, _ -> tryUnlock(); true }
+        panel.addView(pin, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+        panel.addView(err, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+        panel.addView(label("Aç", 16f, Color.WHITE).apply {
+            gravity = Gravity.CENTER
+            background = rounded(ACCENT, 24)
+            setPadding(0, dp(14), 0, dp(14))
+            setOnClickListener { tryUnlock() }
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        box.addView(panel, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
+        lockView = box
+        (window.decorView as ViewGroup).addView(box, ViewGroup.LayoutParams(-1, -1))
+    }
+
+    // ---------- Eklenti galerisi ----------
+
+    private fun showGallery() {
+        val (_, list) = sheet("Eklenti galerisi")
+        list.addView(label("Yükleniyor…", 13f, MUTED))
+        Thread {
+            try {
+                val url = "https://raw.githubusercontent.com/darknesslord19/Black-browser/main/plugins/manifest.json"
+                val con = URL(url).openConnection() as HttpURLConnection
+                con.connectTimeout = 15000
+                con.readTimeout = 20000
+                if (con.responseCode != 200) throw Exception("HTTP ${con.responseCode}")
+                val text = con.inputStream.bufferedReader().use { it.readText() }
+                val arr = JSONArray(text)
+                main.post {
+                    list.removeAllViews()
+                    if (arr.length() == 0) list.addView(label("Galeri boş", 13f, MUTED))
+                    val installed = Plugins.all(this).map { it.name }.toSet()
+                    for (i in 0 until arr.length()) {
+                        val o = arr.getJSONObject(i)
+                        val name = o.getString("name")
+                        val file = o.getString("file")
+                        val already = name in installed
+                        list.addView(row(name, o.optString("description"), if (already) "✓" else "⇩", {
+                            if (!already) installGalleryItem(file) { showGallery() }
+                        }) {
+                            installGalleryItem(file) { showGallery() }
+                        })
+                    }
+                }
+            } catch (e: Exception) {
+                main.post {
+                    list.removeAllViews()
+                    list.addView(label("Yüklenemedi: ${e.message}", 13f, BAD))
+                }
+            }
+        }.start()
+    }
+
+    /** İndirilen kod kurulmadan önce editPlugin ile gösterilir, kullanıcı onaylamadan kaydedilmez. */
+    private fun installGalleryItem(file: String, done: () -> Unit) {
+        Thread {
+            try {
+                val url = "https://raw.githubusercontent.com/darknesslord19/Black-browser/main/plugins/$file"
+                val con = URL(url).openConnection() as HttpURLConnection
+                con.connectTimeout = 15000
+                con.readTimeout = 20000
+                if (con.responseCode != 200) throw Exception("HTTP ${con.responseCode}")
+                val code = con.inputStream.bufferedReader().use { it.readText() }
+                main.post { editPlugin(code, done) }
+            } catch (e: Exception) {
+                main.post { toast("İndirilemedi: ${e.message}") }
+            }
+        }.start()
+    }
+
     // ---------- Claude bağlantısı ----------
 
     private fun showClaude() {
@@ -1076,6 +1304,7 @@ class MainActivity : Activity() {
             val pm = getSystemService(PowerManager::class.java)
             if (pm.isIgnoringBatteryOptimizations(packageName) || prefs.getBoolean("bat_asked", false)) return
             prefs.edit().putBoolean("bat_asked", true).apply()
+            skipNextLock = true
             startActivity(
                 Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))
             )
