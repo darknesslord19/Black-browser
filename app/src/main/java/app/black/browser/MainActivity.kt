@@ -1013,6 +1013,28 @@ class MainActivity : Activity() {
         return row
     }
 
+    /** İkon + iki satırlık etiket; yan yana eşit genişlikte kutular (ör. Eklentiler ekranının üst satırı). */
+    private fun labeledTileRow(vararg items: Triple<Int, String, () -> Unit>): View {
+        val row = LinearLayout(this)
+        items.forEachIndexed { i, (res, text, onClick) ->
+            val tile = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                background = rounded(CARD, 16)
+                setPadding(dp(6), dp(14), dp(6), dp(12))
+                setOnClickListener { onClick() }
+            }
+            tile.addView(ImageView(this).apply {
+                setImageResource(res)
+                imageTintList = ColorStateList.valueOf(INK)
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
+            }, LinearLayout.LayoutParams(dp(24), dp(24)).apply { bottomMargin = dp(8) })
+            tile.addView(label(text, 12.5f).apply { gravity = Gravity.CENTER })
+            row.addView(tile, LinearLayout.LayoutParams(0, -2, 1f).apply { if (i > 0) marginStart = dp(10) })
+        }
+        return row
+    }
+
     private fun showTabs() {
         val (dialog, list) = sheet("Sekmeler")
         fun render() {
@@ -1078,9 +1100,14 @@ class MainActivity : Activity() {
         val (_, list) = sheet("Eklentiler")
         fun render() {
             list.removeAllViews()
-            list.addView(action("🏪  Eklenti galerisi") { showGallery() })
-            list.addView(action("＋  Eklenti yaz / yapıştır") { editPlugin(PLUGIN_TEMPLATE) { render() } })
-            list.addView(action("⇩  Linkten ekle") { installFromLink { render() } })
+            list.addView(
+                labeledTileRow(
+                    Triple(R.drawable.ic_store, "Hazır\nEklentiler") { showGallery() },
+                    Triple(R.drawable.ic_plus, "Eklenti\nYaz / Ekle") { editPlugin(PLUGIN_TEMPLATE) { render() } },
+                    Triple(R.drawable.ic_download, "Linkten\nEkle") { installFromLink { render() } }
+                ),
+                LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) }
+            )
             Plugins.all(this).forEach { p ->
                 val card = LinearLayout(this).apply {
                     gravity = Gravity.CENTER_VERTICAL
